@@ -61,7 +61,7 @@ button { cursor: pointer; }
   flex-direction: column;
   padding-top: 12px;
 }
-html[data-shell="mac"] .sidebar { padding-top: 38px; }
+html[data-shell="mac"] .sidebar { padding-top: 40px; }
 .side-scroll { flex: 1; overflow: auto; padding-bottom: 8px; }
 .side-label {
   margin: 4px 16px 6px;
@@ -119,7 +119,7 @@ html[data-shell="mac"] .sidebar { padding-top: 38px; }
   gap: 8px;
   padding: 14px 12px 8px 16px;
 }
-html[data-shell="mac"] .list-head { padding-top: 16px; }
+html[data-shell="mac"] .list-head { padding-top: 40px; }
 .list-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.03em; font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-head .text-btn, .editor-tools .icon, .list-head .icon, .side-foot .icon { background: transparent; border-radius: 8px; }
 .linkish { background: none; border: 0; color: var(--muted); padding: 0; font-size: 13px; }
@@ -134,7 +134,7 @@ html[data-shell="mac"] .list-head { padding-top: 16px; }
   gap: 12px;
   padding: 10px 16px 8px;
 }
-html[data-shell="mac"] .editor-bar { padding-top: 14px; }
+html[data-shell="mac"] .editor-bar { padding-top: 40px; }
 .editor-tools { margin-left: auto; display: flex; gap: 4px; }
 .empty {
   margin: auto;
@@ -526,6 +526,29 @@ html[data-shell="mac"] .editor-bar { padding-top: 14px; }
 .row-inline { display: flex; gap: 8px; }
 .shortcuts { color: var(--muted); font-size: 14px; line-height: 1.6; }
 kbd { font-family: inherit; border: 1px solid var(--stroke); border-radius: 6px; padding: 0 5px; }
+
+.song-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 168px;
+  padding: 5px;
+  background: var(--card-2);
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.song-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  height: 30px;
+  padding: 0 10px;
+}
+.song-menu button:hover { background: var(--hover); }
+.song-menu button.danger { color: #ff453a; }
 
 .banner {
   position: fixed;

@@ -736,9 +736,60 @@
   }
 
   function deleteSong() {
-    db.songs = db.songs.filter((item) => item.id !== song.id);
+    if (!song) return;
+    deleteSongById(song.id);
+  }
+
+  function deleteSongById(id) {
+    const current = song && song.id === id;
+    db.songs = db.songs.filter((item) => item.id !== id);
     save();
-    showEmpty();
+    if (current) showEmpty();
+    else renderChrome();
+  }
+
+  function changeTitle(id) {
+    openSong(id);
+    const title = $("title");
+    if (!title) return;
+    title.focus();
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const selection = window.getSelection();
+    if (!selection) return;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function openSongMenu(id, x, y, confirming) {
+    let menu = $("song-menu");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "song-menu";
+      menu.className = "song-menu";
+      menu.setAttribute("role", "menu");
+      document.body.appendChild(menu);
+    }
+    menu.dataset.song = id;
+    const item = db.songs.find((songItem) => songItem.id === id);
+    const name = (item && item.title.trim()) || "Untitled";
+    menu.innerHTML = confirming
+      ? `<button type="button" data-menu="confirm-delete" class="danger">Delete ${escapeHtml(name)}</button><button type="button" data-menu="cancel">Cancel</button>`
+      : `<button type="button" data-menu="rename">Change Title</button><button type="button" data-menu="delete" class="danger">Delete</button>`;
+    menu.hidden = false;
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
+  }
+
+  function closeSongMenu() {
+    const menu = $("song-menu");
+    if (!menu || menu.hidden) return false;
+    menu.hidden = true;
+    return true;
   }
 
   function moveSong(folderId) {
@@ -1064,7 +1115,36 @@
     openSheet("beat");
   }
 
+  document.addEventListener("contextmenu", (event) => {
+    const row = event.target.closest(".song-row");
+    const onTitle = event.target.id === "title" || event.target.closest("#title");
+    const id = row ? row.dataset.open : (onTitle && song ? song.id : null);
+    if (!id) return;
+    event.preventDefault();
+    openSongMenu(id, event.clientX, event.clientY, false);
+  });
+
   document.addEventListener("click", (event) => {
+    if (event.button !== 0) return;
+    const menuButton = event.target.closest("#song-menu button");
+    if (menuButton) {
+      const menu = $("song-menu");
+      const id = menu && menu.dataset.song;
+      const action = menuButton.dataset.menu;
+      if (action === "rename" && id) {
+        closeSongMenu();
+        changeTitle(id);
+      } else if (action === "delete" && id && menu) {
+        openSongMenu(id, parseFloat(menu.style.left), parseFloat(menu.style.top), true);
+      } else if (action === "confirm-delete" && id) {
+        closeSongMenu();
+        deleteSongById(id);
+      } else {
+        closeSongMenu();
+      }
+      return;
+    }
+    if (!event.target.closest("#song-menu")) closeSongMenu();
     const t = event.target.closest("button, label") ? event.target.closest("button") || event.target : event.target;
     if (t.id === "open-settings" || t.id === "more-settings") return openSheet("settings");
     if (t.id === "start" || t.id === "start-empty") return newSong();
@@ -1282,6 +1362,7 @@
       return;
     }
     if (event.key === "Escape") {
+      if (closeSongMenu()) return;
       closeSheet();
       return;
     }

@@ -54,8 +54,42 @@ final class AssetHandler: NSObject, WKURLSchemeHandler {
 
 final class DragStrip: NSView {
     override func mouseDown(with event: NSEvent) {
+        activateOwningApp(window)
         window?.performDrag(with: event)
     }
+}
+
+final class ClickWebView: WKWebView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        activateOwningApp(window)
+        super.mouseDown(with: event)
+    }
+}
+
+/// The web view refuses hits while the app is in the background, so those clicks
+/// fall through the window. Anything inside the frame focuses myuzik.
+final class WindowContent: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        guard bounds.contains(local) else { return nil }
+        if let found = super.hitTest(point) { return found }
+        return subviews.reversed().first { $0 is WKWebView } ?? self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        activateOwningApp(window)
+        super.mouseDown(with: event)
+    }
+}
+
+private func activateOwningApp(_ window: NSWindow?) {
+    guard let window else { return }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUIDelegate {
@@ -77,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-        webView = WKWebView(frame: .zero, configuration: config)
+        webView = ClickWebView(frame: .zero, configuration: config)
         webView.uiDelegate = self
         webView.setValue(false, forKey: "drawsBackground")
         if #available(macOS 12.0, *) {
@@ -97,7 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.minSize = NSSize(width: 960, height: 640)
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = sidebarColor(light: false)
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 1180, height: 760))
+        window.isOpaque = true
+        let container = WindowContent(frame: NSRect(x: 0, y: 0, width: 1180, height: 760))
         webView.frame = container.bounds
         webView.autoresizingMask = [.width, .height]
         container.addSubview(webView)
@@ -106,15 +141,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         container.addSubview(drag)
         NSLayoutConstraint.activate([
             drag.topAnchor.constraint(equalTo: container.topAnchor),
-            drag.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 78),
-            drag.widthAnchor.constraint(equalToConstant: 130),
-            drag.heightAnchor.constraint(equalToConstant: 28),
+            drag.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 74),
+            drag.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            drag.heightAnchor.constraint(equalToConstant: 38),
         ])
         window.contentView = container
         window.center()
         window.makeKeyAndOrderFront(nil)
         installMenus()
         hideMenuBar()
+        NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: .main) { [weak self] _ in
+            guard let window = self?.window, !window.isMiniaturized else { return }
+            window.standardWindowButton(.miniaturizeButton)?.isEnabled = true
+        }
         NSApp.activate(ignoringOtherApps: true)
         webView.load(URLRequest(url: URL(string: "myuzik://app/index.html")!))
     }
@@ -202,8 +241,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         edit.addItem(menuItem("Paste", "paste:", "v"))
         edit.addItem(menuItem("Select All", "selectAll:", "a"))
 
+        let windowItem = NSMenuItem()
+        main.addItem(windowItem)
+        let windowMenu = NSMenu(title: "Window")
+        windowItem.submenu = windowMenu
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
+        windowMenu.addItem(withTitle: "Zoom", action: #selector(NSWindow.zoom(_:)), keyEquivalent: "")
+
         NSApp.mainMenu = main
-        NSApp.windowsMenu = nil
+        NSApp.windowsMenu = windowMenu
     }
 
     private func menuItem(_ title: String, _ action: String, _ key: String) -> NSMenuItem {
