@@ -1,0 +1,1 @@
+google-10000-english (USA, no swears) by first20hours is public-domain word-frequency data used only as the common-words filter. https://github.com/first20hours/google-10000-english
